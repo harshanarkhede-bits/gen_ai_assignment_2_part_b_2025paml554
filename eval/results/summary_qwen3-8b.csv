@@ -1,0 +1,2 @@
+prompt_id,prompt_version,model,provider,n_cases,schema_valid_1st_pass_pct,schema_valid_after_repair_pct,primary_metric,macro_f1_category,macro_f1_severity,p50_latency_s,p95_latency_s,avg_input_tokens,avg_output_tokens,est_cost_usd
+severity_router,1.1.0,qwen3-8b,openrouter,20,100.0,100.0,0.975,1.0,0.9271,2.752,13.016,2278.7,133.2,0.004285

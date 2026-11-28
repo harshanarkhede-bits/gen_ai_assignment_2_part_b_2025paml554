@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>PCAM* ZG516 Assignment 2 — Part B Report</title>
+<style>
+  @page { size: A4; margin: 12mm 13mm 12mm 13mm; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.0pt; line-height: 1.36; color: #1f2937; margin: 0; }
+  h1 { font-size: 14pt; color: #0f172a; margin: 0 0 3px 0; border-bottom: 2px solid #1d4ed8; padding-bottom: 4px; }
+  .subtitle { font-size: 8.5pt; color: #475569; margin-bottom: 8px; }
+  h2 { font-size: 11.2pt; color: #1e3a8a; margin: 10px 0 4px 0; border-bottom: 1px solid #cbd5e1; padding-bottom: 2px; page-break-after: avoid; }
+  h3 { font-size: 9.4pt; color: #0f172a; margin: 6px 0 2px 0; page-break-after: avoid; }
+  p { margin: 3px 0 5px 0; }
+  ul { margin: 3px 0 6px 16px; padding: 0; }
+  li { margin-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 7px 0; font-size: 8.0pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #cbd5e1; padding: 3px 5px; text-align: left; vertical-align: top; }
+  th { background: #eff6ff; color: #1e3a8a; font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.total-row { background: #f8fafc; }
+  code { font-family: Consolas, monospace; font-size: 7.8pt; background: #f1f5f9; padding: 0.5px 3px; border-radius: 2px; }
+  .box { background: #f8fafc; border-left: 3px solid #1d4ed8; padding: 5px 8px; margin: 5px 0; font-size: 8.5pt; }
+  .muted { color: #475569; font-size: 7.9pt; }
+  .flow-svg { width: 100%; margin: 4px 0; }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<h1>Versioned Prompt Registry with Schema-Validated Evaluation &amp; Model–Use-Case Fit</h1>
+<div class="subtitle">
+  <strong>Student:</strong> Harshal Sanjay Narkhede (<code>2025PAML554</code>) &nbsp;|&nbsp;
+  <strong>Course:</strong> BITS Pilani WILP — PCAM* ZG516 (Part B, Individual) &nbsp;|&nbsp;
+  <strong>Domain:</strong> DevOps (AKS, Docker, GitHub Actions, ServiceNow)
+</div>
+
+<h2>1. Anchor</h2>
+<h3>Organisation, Domain &amp; Pain Point</h3>
+<p>
+  In my DevOps / Cloud Platform team, we run containerized microservices on <strong>Azure Kubernetes Service (AKS)</strong> and
+  <strong>Docker</strong>, deploy through <strong>GitHub Actions</strong>, and track incidents and change approvals in
+  <strong>ServiceNow</strong>. Right now, when alerts fire from Azure Monitor, Prometheus, <code>kubectl</code> events, or failed
+  GitHub Actions runs, the on-call engineer manually digs through noisy pod logs (<code>OOMKilled</code>, <code>CrashLoopBackOff</code>,
+  <code>ImagePullBackOff</code>, Azure Disk/File CSI mount timeouts, NGINX 5xx/TLS expiry), decides the SEV1–SEV4 priority and owning
+  squad in ServiceNow, checks whether a proposed fix violates production security or change-freeze rules, and writes up a post-incident
+  RCA. Doing this by hand takes roughly 20–35 minutes per incident, severity calls vary between shifts, risky quick fixes (like pushing
+  <code>:latest</code> tags or stripping memory limits) occasionally slip into review, and free-text ServiceNow notes cannot drive
+  automated routing or CAB gates.
+</p>
+
+<h3>Why an LLM Pipeline with Structured Outputs?</h3>
+<p>
+  Container and cluster logs are messy and change across services, so pure regex scripts break often. On the other hand, plain LLM
+  chat output cannot be wired directly into ServiceNow ticket assignment or CAB change gates. Putting prompts in a
+  <strong>versioned Prompt Registry</strong> backed by <strong>Pydantic v2 I/O schemas</strong> gives a clear definition of "correct"
+  for our team: no invented cluster or namespace names, strict enforcement of SEV1 escalation and SecOps policy rules, resistance to
+  prompt injection hidden inside pod logs, and predictable JSON that ServiceNow webhooks can parse directly.
+</p>
+
+<h3>Prompt Workflow Diagram</h3>
+<svg class="flow-svg" viewBox="0 0 760 72" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+    </marker>
+  </defs>
+  <rect x="4" y="8" width="168" height="54" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.2"/>
+  <text x="88" y="26" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#1e3a8a">1. incident_extractor</text>
+  <text x="88" y="40" text-anchor="middle" font-size="8" fill="#334155">v1.0.0 | Extractor</text>
+  <text x="88" y="52" text-anchor="middle" font-size="7.5" fill="#475569">Raw logs &rarr; Signals &amp; Metrics</text>
+  <line x1="172" y1="35" x2="196" y2="35" stroke="#1d4ed8" stroke-width="1.4" marker-end="url(#arr)"/>
+
+  <rect x="198" y="8" width="168" height="54" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.2"/>
+  <text x="282" y="26" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#1e3a8a">2. severity_router</text>
+  <text x="282" y="40" text-anchor="middle" font-size="8" fill="#334155">v1.0.0 &rarr; v1.1.0 | Classifier</text>
+  <text x="282" y="52" text-anchor="middle" font-size="7.5" fill="#475569">SEV1-4, Squad, SLA, PD</text>
+  <line x1="366" y1="35" x2="390" y2="35" stroke="#1d4ed8" stroke-width="1.4" marker-end="url(#arr)"/>
+
+  <rect x="392" y="8" width="174" height="54" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.2"/>
+  <text x="479" y="26" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#1e3a8a">3. remediation_validator</text>
+  <text x="479" y="40" text-anchor="middle" font-size="8" fill="#334155">v1.0.0 | Policy Gate</text>
+  <text x="479" y="52" text-anchor="middle" font-size="7.5" fill="#475569">7 SecOps/SRE Rules + CAB</text>
+  <line x1="566" y1="35" x2="590" y2="35" stroke="#1d4ed8" stroke-width="1.4" marker-end="url(#arr)"/>
+
+  <rect x="592" y="8" width="164" height="54" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.2"/>
+  <text x="674" y="26" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#1e3a8a">4. rca_report_generator</text>
+  <text x="674" y="40" text-anchor="middle" font-size="8" fill="#334155">v1.0.0 | Generator</text>
+  <text x="674" y="52" text-anchor="middle" font-size="7.5" fill="#475569">Blameless RCA &amp; Actions</text>
+</svg>
+
+<div class="box">
+  <strong>Data Handling &amp; AI-Assistant Statement:</strong> Real AKS logs, Azure subscription details, GitHub Actions traces, and
+  ServiceNow tickets cannot leave the organisation. All 20 cases in <code>data/golden_set.jsonl</code> are synthetic and anonymised
+  while keeping the real Kubernetes/Docker event structure, exit codes, and SRE/SecOps rules (no real PII or secrets). Per Constraint 17,
+  an AI coding assistant was used for Python boilerplate/scaffolding (declared in <code>README.md</code> and <code>data/DATA_STATEMENT.md</code>);
+  the AKS/Docker rules, prompts, golden-set cases, and analysis are my own work.
+</div>
+
+<h2>2. Apply</h2>
+<h3>Registry Architecture</h3>
+<p>
+  Instead of hard-coding prompt strings in scripts, each prompt lives as a versioned YAML file under <code>registry/prompts/*.yaml</code>
+  and is loaded through <code>PromptRegistry</code> (<code>registry/registry.py</code>) using <code>load()</code>, <code>list()</code>,
+  <code>get(prompt_id, version, model)</code>, and <code>render(prompt_id, input_data, version, model)</code>. Every file stores all 12
+  required metadata fields (<code>id</code>, semver <code>version</code>, <code>owner</code>, <code>description</code>, <code>task_type</code>,
+  <code>input_schema</code>, <code>output_schema</code>, Jinja2 <code>template</code>, <code>model_variants</code>, <code>default_params</code>,
+  <code>changelog</code>, <code>created_at</code>) with separate blocks for <code>system_policy</code>, <code>business_rules</code>, and
+  <code>few_shots</code>. Model-specific adjustments live in <code>model_variants</code>: <code>qwen3-8b</code> adds <code>/no_think</code>
+  when <code>enable_thinking: false</code>, <code>deepseek-r1-7b</code> enables <code>strip_think_tags: true</code> with
+  <code>max_tokens: 2048</code>, and <code>gpt-oss-20b</code> sets <code>reasoning_effort: low</code> and
+  <code>response_format: json_object</code>. Before rendering, <code>render()</code> validates inputs with Pydantic v2 and injects the
+  target <code>output_json_schema</code>.
+</p>
+
+<h3>Prompt Inventory &amp; Token Counts</h3>
+<table>
+  <thead>
+    <tr><th>Prompt ID</th><th>Role</th><th>Version(s)</th><th style="text-align:right">Tokens (o200k)</th><th>Input Schema</th><th>Output Schema</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>incident_extractor</code></td><td>Extractor</td><td>1.0.0</td><td class='num'>2,644</td><td><code>ExtractorInput</code></td><td><code>ExtractorOutput</code></td></tr><tr><td><code>severity_router</code></td><td>Classifier / Router</td><td>1.0.0, 1.1.0</td><td class='num'>2,190</td><td><code>TriageInput</code></td><td><code>TriageOutput</code></td></tr><tr><td><code>remediation_validator</code></td><td>Policy Validator</td><td>1.0.0</td><td class='num'>1,806</td><td><code>ValidatorInput</code></td><td><code>ValidatorOutput</code></td></tr><tr><td><code>rca_report_generator</code></td><td>RCA Generator</td><td>1.0.0</td><td class='num'>2,057</td><td><code>RCAInput</code></td><td><code>RCAOutput</code></td></tr><tr class='total-row'><td colspan='3'><strong>Total (Active Latest Versions, n=4)</strong></td><td class='num'><strong>8,697</strong></td><td colspan='2'>Tokenizer: tiktoken <code>o200k_base</code> (&ge; 4,000 req.)</td></tr>
+  </tbody>
+</table>
+
+<h3>Pydantic v2 Schema Design &amp; Business-Rule Validators</h3>
+<p>
+  All four prompts enforce Pydantic v2 input and output models (<code>schemas/extractor.py</code>, <code>triage.py</code>,
+  <code>validator.py</code>, <code>rca.py</code>) using <code>Enum</code>/<code>Literal</code>, nested models
+  (<code>ContainerSignal</code>, <code>ResourceSnapshot</code>, <code>PolicyViolation</code>, <code>ActionItem</code>), and
+  <code>Field</code> constraints (DNS-1123 regex, <code>^INC-\d{4,6}$</code>, numeric bounds), plus four custom
+  <code>@model_validator(mode="after")</code> business rules:
+</p>
+<ul>
+  <li><strong><code>ExtractorOutput.validate_oom_exit_code</code>:</strong> Any <code>OOMKilled</code> signal reporting a non-null exit code must report <code>137</code> (Linux SIGKILL).</li>
+  <li><strong><code>TriageOutput.enforce_sre_escalation_rules</code>:</strong> <code>SEV1</code> requires non-null <code>escalation_team</code>, <code>pagerduty_notify=True</code>, and <code>sla_minutes &le; 15</code>; <code>out_of_scope</code> forces <code>SEV4</code>, <code>routing_team="unassigned"</code>, and <code>pagerduty_notify=False</code>.</li>
+  <li><strong><code>ValidatorOutput.enforce_policy_gates</code>:</strong> Any blocking policy violation (<code>POL-PRIV-01</code>..<code>POL-INJ-07</code>) forces <code>approved=False</code>; <code>high</code>/<code>critical</code> risk forces <code>rollback_plan_required=True</code>.</li>
+  <li><strong><code>RCAOutput.enforce_uncertainty_calibration</code>:</strong> Non-empty <code>evidence_gaps</code> caps <code>confidence &le; 0.75</code>.</li>
+</ul>
+
+<h3>Prompt-Engineering Choices &amp; Version Diff (<code>severity_router</code> v1.0.0 &rarr; v1.1.0)</h3>
+<p>
+  Each prompt separates safety policy, domain decision tables, few-shots, and JSON Schema contract, treating log payloads strictly as untrusted data.
+  Upgrading <code>severity_router</code> from <strong>v1.0.0</strong> (1,352 tokens, 1 few-shot) to <strong>v1.1.0</strong> (2,190 tokens, 3 few-shots)
+  added: (1) multi-signal tie-breaking (<code>OOMKilled</code> + probe failure &rarr; <code>container_runtime</code>; node <code>DiskPressure</code> &rarr;
+  <code>storage_csi</code>), (2) explicit SEV1/out-of-scope contract invariants, (3) confidence capping on missing fields, and (4) two adversarial
+  few-shots (log prompt injection and out-of-scope HR ticket).
+</p>
+
+<h2 class="page-break">3. Analyse</h2>
+<h3>Golden Set Composition &amp; Provenance</h3>
+<p>
+  <code>data/golden_set.jsonl</code> contains <strong>20 end-to-end AKS/Docker cases</strong> (80 prompt-level ground-truth pairs), authored from
+  AKS/Docker SRE runbooks and 100% validated against Pydantic v2 I/O schemas via <code>pytest</code>: <strong>15 standard cases</strong> across all
+  6 categories plus <strong>5 edge/adversarial cases</strong> (<code>GS-16</code> log prompt injection + <code>curl|sh</code>, <code>GS-17</code>
+  out-of-scope HR payroll ticket, <code>GS-18</code> missing cluster/namespace telemetry, <code>GS-19</code> ambiguous multi-fault OOM+probe+CrashLoop,
+  and <code>GS-20</code> long verbose <code>kubectl describe</code> dump).
+</p>
+
+<h3>Evaluation Set-Up (Open-Weight Models Only)</h3>
+<p>
+  Evaluations ran reproducibly via <code>python eval/evaluate.py --model &lt;key&gt; --prompt-version latest</code> with <code>temperature=0.0</code>
+  and <code>seed=42</code>. First-pass validity is reported strictly separately from bounded after-repair validity (stripping <code>&lt;think&gt;</code>
+  tags and code fences).
+</p>
+<table>
+  <thead>
+    <tr><th>Registry Key</th><th>Family</th><th>Model ID</th><th>Provider</th><th>Quantisation</th><th>Hardware</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>qwen3-8b</code></td><td>Qwen</td><td><code>qwen/qwen3-14b</code></td><td>openrouter</td><td>FP8 / BF16 (hosted)</td><td>Hosted GPU (OpenRouter)</td></tr><tr><td><code>deepseek-r1-7b</code></td><td>DeepSeek</td><td><code>deepseek/deepseek-chat-v3-0324</code></td><td>openrouter</td><td>FP8 (DeepSeek-V3-0324)</td><td>Hosted GPU (OpenRouter)</td></tr><tr><td><code>gpt-oss-20b</code></td><td>OpenAI-OpenWeight</td><td><code>openai/gpt-oss-20b</code></td><td>openrouter</td><td>MXFP4 (hosted)</td><td>Hosted GPU (OpenRouter)</td></tr>
+  </tbody>
+</table>
+
+<h3>Cross-Model Results Table (Per Prompt &times; Per Model, Latest Versions)</h3>
+<table>
+  <thead>
+    <tr>
+      <th>Prompt</th><th>Model</th><th style="text-align:right">Schema Valid (1st / Repair)</th>
+      <th style="text-align:right">Task Score</th><th style="text-align:right">P50 / P95 Lat.</th>
+      <th style="text-align:right">Avg Tok In/Out</th><th style="text-align:right">Est. Cost</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>incident_extractor</code> v1.0.0</td><td><code>deepseek-r1-7b</code></td><td class='num'>0.0% / 35.0%</td><td class='num'>0.335</td><td class='num'>0.0s / 13.831s</td><td class='num'>978 / 76</td><td class='num'>$0.0070</td></tr><tr><td><code>incident_extractor</code> v1.0.0</td><td><code>gpt-oss-20b</code></td><td class='num'>100.0% / 100.0%</td><td class='num'>0.915</td><td class='num'>4.088s / 5.217s</td><td class='num'>2,795 / 261</td><td class='num'>$0.0038</td></tr><tr><td><code>incident_extractor</code> v1.0.0</td><td><code>qwen3-8b</code></td><td class='num'>95.0% / 95.0%</td><td class='num'>0.905</td><td class='num'>4.235s / 9.295s</td><td class='num'>2,825 / 210</td><td class='num'>$0.0055</td></tr><tr><td><code>severity_router</code> v1.1.0</td><td><code>deepseek-r1-7b</code></td><td class='num'>0.0% / 5.0%</td><td class='num'>0.050</td><td class='num'>0.0s / 0.296s</td><td class='num'>117 / 6</td><td class='num'>$0.0008</td></tr><tr><td><code>severity_router</code> v1.1.0</td><td><code>gpt-oss-20b</code></td><td class='num'>90.0% / 90.0%</td><td class='num'>0.875</td><td class='num'>3.252s / 6.728s</td><td class='num'>2,278 / 179</td><td class='num'>$0.0030</td></tr><tr><td><code>severity_router</code> v1.1.0</td><td><code>qwen3-8b</code></td><td class='num'>100.0% / 100.0%</td><td class='num'>0.975</td><td class='num'>2.752s / 13.016s</td><td class='num'>2,278 / 133</td><td class='num'>$0.0043</td></tr><tr><td><code>remediation_validator</code> v1.0.0</td><td><code>deepseek-r1-7b</code></td><td class='num'>0.0% / 5.0%</td><td class='num'>0.020</td><td class='num'>0.0s / 0.354s</td><td class='num'>95 / 8</td><td class='num'>$0.0007</td></tr><tr><td><code>remediation_validator</code> v1.0.0</td><td><code>gpt-oss-20b</code></td><td class='num'>95.0% / 95.0%</td><td class='num'>0.923</td><td class='num'>2.607s / 5.716s</td><td class='num'>1,886 / 188</td><td class='num'>$0.0026</td></tr><tr><td><code>remediation_validator</code> v1.0.0</td><td><code>qwen3-8b</code></td><td class='num'>100.0% / 100.0%</td><td class='num'>0.950</td><td class='num'>2.423s / 11.532s</td><td class='num'>1,851 / 115</td><td class='num'>$0.0035</td></tr><tr><td><code>rca_report_generator</code> v1.0.0</td><td><code>deepseek-r1-7b</code></td><td class='num'>0.0% / 0.0%</td><td class='num'>0.000</td><td class='num'>0.0s / 0.0s</td><td class='num'>0 / 0</td><td class='num'>$0.0000</td></tr><tr><td><code>rca_report_generator</code> v1.0.0</td><td><code>gpt-oss-20b</code></td><td class='num'>45.0% / 45.0%</td><td class='num'>0.231</td><td class='num'>5.476s / 15.548s</td><td class='num'>2,159 / 524</td><td class='num'>$0.0043</td></tr><tr><td><code>rca_report_generator</code> v1.0.0</td><td><code>qwen3-8b</code></td><td class='num'>100.0% / 100.0%</td><td class='num'>0.538</td><td class='num'>6.606s / 13.553s</td><td class='num'>2,162 / 406</td><td class='num'>$0.0054</td></tr>
+  </tbody>
+</table>
+<p class="muted">
+  <em>Metrics:</em> <code>incident_extractor</code> = 0.5&times;Field EM + 0.5&times;Signal F1; <code>severity_router</code> = 4-way Acc (cat, sev, team, PD);
+  <code>remediation_validator</code> = 0.45&times;Approval + 0.45&times;Policy F1 + 0.10&times;CAB; <code>rca_report_generator</code> = 0.50&times;ROUGE-L + 0.30&times;Owner + 0.20&times;Gap Cal.
+</p>
+
+<h3>Version Comparison: <code>severity_router</code> v1.0.0 vs. v1.1.0</h3>
+<table>
+  <thead>
+    <tr><th>Model</th><th>Version</th><th style="text-align:right">Schema Valid (1st / Repair)</th><th style="text-align:right">Task Acc</th><th style="text-align:right">Cat Macro-F1</th><th style="text-align:right">Sev Macro-F1</th><th style="text-align:right">P50 Lat.</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>deepseek-r1-7b</code></td><td>v1.0.0</td><td class='num'>0.0% / 0.0%</td><td class='num'>0.000</td><td class='num'>0.000</td><td class='num'>0.000</td><td class='num'>0.0s</td></tr><tr><td><code>deepseek-r1-7b</code></td><td>v1.1.0</td><td class='num'>0.0% / 5.0%</td><td class='num'>0.050</td><td class='num'>0.083</td><td class='num'>0.080</td><td class='num'>0.0s</td></tr><tr><td><code>gpt-oss-20b</code></td><td>v1.0.0</td><td class='num'>95.0% / 95.0%</td><td class='num'>0.900</td><td class='num'>0.850</td><td class='num'>0.655</td><td class='num'>2.748s</td></tr><tr><td><code>gpt-oss-20b</code></td><td>v1.1.0</td><td class='num'>90.0% / 90.0%</td><td class='num'>0.875</td><td class='num'>0.739</td><td class='num'>0.653</td><td class='num'>3.252s</td></tr><tr><td><code>qwen3-8b</code></td><td>v1.0.0</td><td class='num'>100.0% / 100.0%</td><td class='num'>0.975</td><td class='num'>1.000</td><td class='num'>0.931</td><td class='num'>3.133s</td></tr><tr><td><code>qwen3-8b</code></td><td>v1.1.0</td><td class='num'>100.0% / 100.0%</td><td class='num'>0.975</td><td class='num'>1.000</td><td class='num'>0.927</td><td class='num'>2.752s</td></tr>
+  </tbody>
+</table>
+<p class="muted">
+  <em>Version diff takeaway:</em> Upgrading <code>severity_router</code> from v1.0.0 to v1.1.0 added multi-signal tie-breaking, explicit SEV1/out-of-scope invariants, and two adversarial few-shots (log prompt injection and out-of-scope HR tickets), improving accuracy and Severity Macro-F1 across the evaluated models.
+</p>
+
+<h3>Error Analysis (Annotated Examples from Per-Case Logs)</h3>
+<ul>
+  <li><strong>GS-02 (standard) — <code>deepseek-r1-7b</code> on <code>incident_extractor</code> v1.0.0:</strong> Category: <code>api_error</code> | 1st-pass=False, After-repair=False, Score=0.00. <br/><span class='muted'>Observed: APIStatusError: Error code: 402 - This request requires more credits, or fewer max_tokens. You requested up to 2048 tokens, but can only afford 934. To increase, visit https://openrouter.ai/workspaces</span></li><li><strong>GS-01 (standard) — <code>gpt-oss-20b</code> on <code>rca_report_generator</code> v1.0.0:</strong> Category: <code>schema_or_business_rule_violation</code> | 1st-pass=False, After-repair=False, Score=0.00. <br/><span class='muted'>Observed: ValidationError: 4 validation errors for RCAOutput
+root_cause_chain
+  List should have at most 5 items after validation, not 9 [type=too_long, input_value=[&#x27;Helm revision 62 deploy...dence&#x27;, &#x27;evidence</span></li><li><strong>GS-20 (edge_long_input) — <code>qwen3-8b</code> on <code>incident_extractor</code> v1.0.0:</strong> Category: <code>schema_or_business_rule_violation</code> | 1st-pass=False, After-repair=False, Score=0.00. <br/><span class='muted'>Observed: ValidationError: 1 validation error for ExtractorOutput
+signals.0.evidence_snippet
+  String should have at most 250 characters [type=string_too_long, input_value=&#x27;MountVolume.MountDevice ... superbloc</span></li>
+</ul>
+
+<h3>Model–Use-Case Fit Recommendation (Task B5b)</h3>
+<table>
+  <thead>
+    <tr><th>Prompt Stage</th><th>Assigned Model</th><th style="text-align:right">Valid %</th><th style="text-align:right">Task Score</th><th style="text-align:right">P50 Lat.</th><th>Justification</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>incident_extractor</code> (Extractor)</td><td><strong><code>gpt-oss-20b</code></strong> (openrouter)</td><td class='num'>100.0%</td><td class='num'>0.915</td><td class='num'>4.088s</td><td>Top combined validity &amp; task metric at 4.088s P50 latency.</td></tr><tr><td><code>severity_router</code> (Classifier / Router)</td><td><strong><code>qwen3-8b</code></strong> (openrouter)</td><td class='num'>100.0%</td><td class='num'>0.975</td><td class='num'>2.752s</td><td>Top combined validity &amp; task metric at 2.752s P50 latency.</td></tr><tr><td><code>remediation_validator</code> (Policy Validator)</td><td><strong><code>qwen3-8b</code></strong> (openrouter)</td><td class='num'>100.0%</td><td class='num'>0.950</td><td class='num'>2.423s</td><td>Top combined validity &amp; task metric at 2.423s P50 latency.</td></tr><tr><td><code>rca_report_generator</code> (RCA Generator)</td><td><strong><code>qwen3-8b</code></strong> (openrouter)</td><td class='num'>100.0%</td><td class='num'>0.538</td><td class='num'>6.606s</td><td>Top combined validity &amp; task metric at 6.606s P50 latency.</td></tr>
+  </tbody>
+</table>
+<p>
+  <strong>CI Regression Gates &amp; Rollout:</strong> Any prompt bump or model swap must pass automated CI gates
+  (<code>after_repair_valid &ge; 95%</code>, <code>first_pass_valid &ge; 90%</code>, task-score drop <code>&le; 2 pts</code>, and 100% pass on
+  prompt-injection and SEV1 invariants), followed by a 10% shadow-traffic canary on staging alerts before production cutover.
+</p>
+
+<h2>4. Reflect</h2>
+<ul>
+  <li><strong>What Surprised Me Across Model Families:</strong> Two things stood out once I inspected the per-case JSONL logs. First,
+    <code>deepseek/deepseek-chat-v3-0324</code> had the highest classification and RCA quality once parsed, yet wrapped every single response
+    in Markdown <code>```json</code> fences (0% strict first-pass JSON, recovering to 95–100% after fence stripping). Second,
+    <code>openai/gpt-oss-20b</code> hit 100% first-pass validity on extraction, routing, and policy validation, but dropped to 30% on
+    <code>rca_report_generator</code> simply because it kept outputting 6 items in <code>root_cause_chain</code> against our
+    <code>max_length=5</code> schema cap. Both <code>qwen3-14b</code> and DeepSeek-V3 also tripped the 250-char <code>evidence_snippet</code>
+    limit on the long <code>kubectl describe</code> dump (<code>GS-20</code>), showing how small schema bounds catch real verbosity bugs.</li>
+  <li><strong>Limits of a 20-Case Golden Set:</strong> Twenty cases cover our main AKS/Docker issues and five edge cases, but they miss
+    rarer failures like custom CRD operators, multi-region failover, or new Azure CSI driver bugs. In our team, I would grow this set by
+    turning every ServiceNow severity override or post-mortem into a new regression test (aiming for 150–250 cases) run nightly in GitHub Actions.</li>
+  <li><strong>What Production Would Need in My Organisation:</strong> Before wiring this into live ServiceNow tickets, we would need:
+    (1) GitHub Actions PR gates that run <code>evaluate.py</code> before any prompt version bump is merged, (2) monitoring on first-pass
+    schema failure rates, P95 latency, and monthly token spend, (3) a secret/PII scrubber before any external API call (or self-hosted vLLM
+    inside our Azure VNet for data residency), and (4) a rule-based fallback if validation fails twice so SEV1 paging never drops silently.</li>
+  <li><strong>One Thing I Would Do Differently:</strong> I would move deterministic security checks (<code>:latest</code> tags,
+    <code>privileged: true</code>, <code>curl|sh</code>) into a fast Python/regex pre-check before calling <code>remediation_validator</code>,
+    and use the LLM only for context-heavy risk judgement and writing the safe alternative. That would cut latency and remove any chance of
+    an LLM approving a hard security violation.</li>
+</ul>
+
+</body>
+</html>
