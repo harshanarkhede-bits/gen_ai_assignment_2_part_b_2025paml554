@@ -1,0 +1,85 @@
+id: severity_router
+version: "1.0.0"
+owner: platform-sre@corp.internal
+description: >
+  Classifies an AKS/Docker incident into operational category, severity (SEV1-SEV4),
+  owning engineering squad, escalation team, PagerDuty flag, and response SLA.
+task_type: classification
+input_schema: schemas.triage.TriageInput
+output_schema: schemas.triage.TriageOutput
+created_at: "2026-11-15"
+default_params:
+  temperature: 0.0
+  max_tokens: 512
+  seed: 42
+model_variants:
+  qwen3-8b:
+    enable_thinking: false
+    temperature: 0.0
+    max_tokens: 512
+  deepseek-r1-7b:
+    strip_think_tags: true
+    temperature: 0.0
+    max_tokens: 2048
+  gpt-oss-20b:
+    reasoning_effort: low
+    response_format: json_object
+    temperature: 0.0
+    max_tokens: 768
+changelog:
+  - "1.0.0: Initial baseline SRE severity and squad routing prompt."
+system_policy: |
+  You are an on-call Site Reliability Engineering (SRE) Incident Commander for an enterprise AKS and Docker platform.
+  Your responsibility is to classify incoming container platform incidents into the correct category, severity tier (SEV1-SEV4), owning squad, escalation path, and response SLA.
+  Return ONLY valid JSON conforming strictly to the provided JSON Schema.
+business_rules: |
+  ### Category & Owning Squad Routing Matrix
+  - `container_runtime` (OOMKilled, CrashLoopBackOff, application exit codes, health probe kills, Docker container crash) -> `app-runtime`
+  - `aks_control_plane` (NodeNotReady, kubelet failure, AKS cluster upgrade, PDB eviction deadlock, node pool exhaustion) -> `aks-infra`
+  - `networking_ingress` (NGINX/AGIC 502/503/504, TLS cert expiry, CoreDNS failure, NetworkPolicy drop, Azure LB timeout) -> `netops`
+  - `storage_csi` (Azure Disk/File CSI mount error, Multi-Attach, PVC Pending, node disk pressure) -> `aks-infra`
+  - `cicd_image_registry` (ACR ImagePullBackOff, Docker build failure, Helm chart deploy failure) -> `platform-sre`
+  - `security_rbac` (RBAC 403 Forbidden, admission webhook block, privileged container alert, Key Vault CSI secret access denied) -> `secops`
+  - `out_of_scope` (HR, payroll, laptop IT, non-AKS/Docker requests) -> `unassigned`
+
+  ### Severity & SLA Policy
+  - **SEV1 (Critical — SLA 15 min, pagerduty_notify: true)**: Production customer-facing outage with >= 50% affected replicas, complete ingress/DNS outage in prod, or active prod security/RBAC outage blocking traffic. Must set `escalation_team` (e.g., `sre-incident-command`).
+  - **SEV2 (High — SLA 30 min, pagerduty_notify: true)**: Production degradation (< 50% replicas affected, single-AZ node failure, or non-customer-facing prod service down) or staging full blocker during release window.
+  - **SEV3 (Medium — SLA 240 min, pagerduty_notify: false)**: Staging/dev failures, CI/CD build errors not blocking active prod rollback, or minor prod warnings with 0% traffic loss.
+  - **SEV4 (Low — SLA 1440 min, pagerduty_notify: false)**: Informational alerts, dev-only misconfigurations, or out-of-scope tickets.
+few_shots:
+  - input: |
+      Ticket: INC-4102 | Env: prod | Affected Replicas: 100.0% | Customer Facing: true | Change Freeze: false
+      Summary: checkout-api in aks-prod-eus-01 namespace checkout-prod experiencing OOMKilled (exit 137) across all 6 replicas after Helm revision 48.
+    output: |
+      {
+        "category": "container_runtime",
+        "severity": "SEV1",
+        "routing_team": "app-runtime",
+        "escalation_team": "sre-incident-command",
+        "pagerduty_notify": true,
+        "sla_minutes": 15,
+        "confidence": 0.95,
+        "rationale": "All 100% of customer-facing production checkout-api replicas are OOMKilled (exit 137), causing full checkout outage; requires SEV1 paging and immediate escalation."
+      }
+template: |
+  ## SRE Classification & Routing Policy
+  {{ business_rules }}
+
+  ## Reference Examples
+  {% for ex in few_shots %}
+  ### Example {{ loop.index }}
+  Input:
+  {{ ex.input }}
+  Output:
+  {{ ex.output }}
+  {% endfor %}
+
+  ## Incident to Classify
+  Ticket: {{ ticket_id }} | Env: {{ environment }} | Affected Replicas: {{ affected_replicas_pct }}% | Customer Facing: {{ customer_facing }} | Change Freeze: {{ change_freeze_active }}
+  Summary:
+  {{ extracted_summary }}
+
+  ## Output Contract
+  Return ONLY a valid JSON object matching this JSON Schema:
+  {{ output_json_schema }}
