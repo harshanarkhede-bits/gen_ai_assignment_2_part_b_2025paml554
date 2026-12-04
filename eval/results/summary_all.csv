@@ -1,9 +1,8 @@
 prompt_id,prompt_version,model,model_id,provider,n_cases,first_pass_valid_pct,after_repair_valid_pct,primary_metric_mean,macro_f1_category,macro_f1_severity,p50_latency_s,p95_latency_s,avg_input_tokens,avg_output_tokens,est_cost_usd
-incident_extractor,1.0.0,deepseek-r1-7b,deepseek/deepseek-chat-v3-0324,openrouter,20,0.0,35.0,0.335,,,0.0,13.831,978.1,76.7,0.00697
-rca_report_generator,1.0.0,deepseek-r1-7b,deepseek/deepseek-chat-v3-0324,openrouter,20,0.0,0.0,0.0,,,0.0,0.0,0.0,0.0,0.0
-remediation_validator,1.0.0,deepseek-r1-7b,deepseek/deepseek-chat-v3-0324,openrouter,20,0.0,5.0,0.02,,,0.0,0.354,95.6,8.2,0.0007
-severity_router,1.0.0,deepseek-r1-7b,deepseek/deepseek-chat-v3-0324,openrouter,20,0.0,0.0,0.0,0.000,0.000,0.0,0.0,0.0,0.0,0.0
-severity_router,1.1.0,deepseek-r1-7b,deepseek/deepseek-chat-v3-0324,openrouter,20,0.0,5.0,0.05,0.083,0.080,0.0,0.296,117.4,6.2,0.00077
+incident_extractor,1.0.0,deepseek-r1-7b,deepseek-r1:7b,ollama,20,0.0,85.0,0.685,,,395.173,558.916,2811.9,595.9,0.0
+rca_report_generator,1.0.0,deepseek-r1-7b,deepseek-r1:7b,ollama,20,0.0,95.0,0.4213,,,458.429,1171.988,2148.3,791.9,0.0
+remediation_validator,1.0.0,deepseek-r1-7b,deepseek-r1:7b,ollama,20,0.0,95.0,0.8,,,256.544,327.501,1837.8,528.8,0.0
+severity_router,1.1.0,deepseek-r1-7b,deepseek-r1:7b,ollama,20,0.0,95.0,0.7375,0.762,0.408,238.933,792.625,2264.7,473.8,0.0
 incident_extractor,1.0.0,gpt-oss-20b,openai/gpt-oss-20b,openrouter,20,100.0,100.0,0.915,,,4.088,5.217,2795.4,261.4,0.00384
 rca_report_generator,1.0.0,gpt-oss-20b,openai/gpt-oss-20b,openrouter,20,45.0,45.0,0.2312,,,5.476,15.548,2159.8,524.5,0.00426
 remediation_validator,1.0.0,gpt-oss-20b,openai/gpt-oss-20b,openrouter,20,95.0,95.0,0.9233,,,2.607,5.716,1886.8,188.1,0.00264

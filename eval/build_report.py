@@ -536,12 +536,13 @@ def render_html(
 <h2>4. Reflect</h2>
 <ul>
   <li><strong>What Surprised Me Across Model Families:</strong> Two things stood out once I inspected the per-case JSONL logs. First,
-    <code>deepseek/deepseek-chat-v3-0324</code> had the highest classification and RCA quality once parsed, yet wrapped every single response
-    in Markdown <code>```json</code> fences (0% strict first-pass JSON, recovering to 95–100% after fence stripping). Second,
-    <code>openai/gpt-oss-20b</code> hit 100% first-pass validity on extraction, routing, and policy validation, but dropped to 30% on
+    local <code>deepseek-r1:7b</code> (DeepSeek-R1-Distill-Qwen-7B, Q4_K_M on CPU) emitted verbose <code>&lt;think&gt;</code> chains plus
+    Markdown <code>```json</code> fences, resulting in 0% strict first-pass JSON before bounded tag/fence stripping recovered 85–95%
+    validity—and P50 latency jumped to several minutes on CPU compared to 2–5s on hosted GPU endpoints. Second,
+    <code>openai/gpt-oss-20b</code> hit 90–100% first-pass validity on extraction, routing, and policy validation, but dropped sharply on
     <code>rca_report_generator</code> simply because it kept outputting 6 items in <code>root_cause_chain</code> against our
-    <code>max_length=5</code> schema cap. Both <code>qwen3-14b</code> and DeepSeek-V3 also tripped the 250-char <code>evidence_snippet</code>
-    limit on the long <code>kubectl describe</code> dump (<code>GS-20</code>), showing how small schema bounds catch real verbosity bugs.</li>
+    <code>max_length=5</code> schema cap, while <code>qwen/qwen3-14b</code> tripped the 250-char <code>evidence_snippet</code> limit on
+    the long <code>kubectl describe</code> dump (<code>GS-20</code>).</li>
   <li><strong>Limits of a 20-Case Golden Set:</strong> Twenty cases cover our main AKS/Docker issues and five edge cases, but they miss
     rarer failures like custom CRD operators, multi-region failover, or new Azure CSI driver bugs. In our team, I would grow this set by
     turning every ServiceNow severity override or post-mortem into a new regression test (aiming for 150–250 cases) run nightly in GitHub Actions.</li>

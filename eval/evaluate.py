@@ -214,7 +214,7 @@ def evaluate_model(
             f"Set environment variable {model_cfg['api_key_env']}."
         )
 
-    client = OpenAI(base_url=model_cfg["base_url"], api_key=api_key, timeout=180.0)
+    client = OpenAI(base_url=model_cfg["base_url"], api_key=api_key, timeout=1200.0)
     results_dir.mkdir(parents=True, exist_ok=True)
     summary_rows: list[dict[str, Any]] = []
 
@@ -229,7 +229,10 @@ def evaluate_model(
         if resume and log_path.exists():
             for line in log_path.read_text(encoding="utf-8").splitlines():
                 if line.strip():
-                    item = json.loads(line)
+                    try:
+                        item = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
                     if item.get("error_category") != "api_error":
                         existing_by_id[item["case_id"]] = item
 
