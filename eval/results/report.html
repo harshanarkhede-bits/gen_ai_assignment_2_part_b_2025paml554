@@ -202,7 +202,7 @@
   </tbody>
 </table>
 <p class="muted">
-  <em>Version diff takeaway:</em> Upgrading <code>severity_router</code> from v1.0.0 to v1.1.0 revealed a clear per-model trade-off rather than a uniform lift. On <code>qwen/qwen3-14b</code>, v1.1.0 held 100% schema validity and 0.975 accuracy (1.000 Cat Macro-F1; 0.931 &rarr; 0.927 Sev Macro-F1), improved P50 latency (3.133s &rarr; 2.752s), and fixed the <code>GS-16</code> adversarial prompt-injection case (0.50 &rarr; 1.00). On <code>openai/gpt-oss-20b</code>, however, the longer v1.1.0 prompt (+852 tokens) slightly regressed validity (95% &rarr; 90%), Task Acc (0.900 &rarr; 0.875), and Cat Macro-F1 (0.850 &rarr; 0.739)—demonstrating why prompt upgrades must be gated per model rather than promoted blindly. (<code>deepseek-r1:7b</code> was evaluated on v1.1.0 only due to local CPU runtime.)
+  <em>Version diff takeaway:</em> Upgrading <code>severity_router</code> from v1.0.0 to v1.1.0 revealed a clear per-model trade-off rather than a uniform lift. On <code>qwen/qwen3-14b</code>, v1.1.0 held 100% schema validity and 0.975 accuracy (1.000 Cat Macro-F1; 0.931 &rarr; 0.927 Sev Macro-F1), improved P50 latency (3.133s &rarr; 2.752s), and fixed the <code>GS-16</code> adversarial prompt-injection case (0.50 &rarr; 1.00). On <code>openai/gpt-oss-20b</code>, however, the longer v1.1.0 prompt (+838 prompt tokens) slightly regressed validity (95% &rarr; 90%), Task Acc (0.900 &rarr; 0.875), and Cat Macro-F1 (0.850 &rarr; 0.739)—demonstrating why prompt upgrades must be gated per model rather than promoted blindly. (<code>deepseek-r1:7b</code> was evaluated on v1.1.0 only due to local CPU runtime.)
 </p>
 
 <h3>Error Analysis (Annotated Examples from Per-Case Logs)</h3>
