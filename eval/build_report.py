@@ -481,6 +481,9 @@ def render_html(
     {''.join(model_setup_rows)}
   </tbody>
 </table>
+<p class="muted">
+  <em>Alias note:</em> In <code>models/config.yaml</code>, the registry key <code>qwen3-8b</code> defaults to local Ollama (<code>qwen3:8b</code>) and resolves to the hosted <code>qwen/qwen3-14b</code> OpenRouter endpoint when executed with <code>--prefer-hosted</code>.
+</p>
 
 <h3>Cross-Model Results Table (Per Prompt &times; Per Model, Latest Versions)</h3>
 <table>
@@ -510,7 +513,7 @@ def render_html(
   </tbody>
 </table>
 <p class="muted">
-  <em>Version diff takeaway:</em> Upgrading <code>severity_router</code> from v1.0.0 to v1.1.0 added multi-signal tie-breaking, explicit SEV1/out-of-scope invariants, and two adversarial few-shots (log prompt injection and out-of-scope HR tickets), improving accuracy and Severity Macro-F1 across the evaluated models.
+  <em>Version diff takeaway:</em> Upgrading <code>severity_router</code> from v1.0.0 to v1.1.0 revealed a clear per-model trade-off rather than a uniform lift. On <code>qwen/qwen3-14b</code>, v1.1.0 held 100% schema validity and 0.975 accuracy (1.000 Cat Macro-F1; 0.931 &rarr; 0.927 Sev Macro-F1), improved P50 latency (3.133s &rarr; 2.752s), and fixed the <code>GS-16</code> adversarial prompt-injection case (0.50 &rarr; 1.00). On <code>openai/gpt-oss-20b</code>, however, the longer v1.1.0 prompt (+852 tokens) slightly regressed validity (95% &rarr; 90%), Task Acc (0.900 &rarr; 0.875), and Cat Macro-F1 (0.850 &rarr; 0.739)—demonstrating why prompt upgrades must be gated per model rather than promoted blindly. (<code>deepseek-r1:7b</code> was evaluated on v1.1.0 only due to local CPU runtime.)
 </p>
 
 <h3>Error Analysis (Annotated Examples from Per-Case Logs)</h3>
@@ -547,9 +550,9 @@ def render_html(
     rarer failures like custom CRD operators, multi-region failover, or new Azure CSI driver bugs. In our team, I would grow this set by
     turning every ServiceNow severity override or post-mortem into a new regression test (aiming for 150–250 cases) run nightly in GitHub Actions.</li>
   <li><strong>What Production Would Need in My Organisation:</strong> Before wiring this into live ServiceNow tickets, we would need:
-    (1) GitHub Actions PR gates that run <code>evaluate.py</code> before any prompt version bump is merged, (2) monitoring on first-pass
-    schema failure rates, P95 latency, and monthly token spend, (3) a secret/PII scrubber before any external API call (or self-hosted vLLM
-    inside our Azure VNet for data residency), and (4) a rule-based fallback if validation fails twice so SEV1 paging never drops silently.</li>
+    (1) <em>Prompt governance &amp; approval:</em> GitHub <code>CODEOWNERS</code> review plus SRE/CAB sign-off and automated GitHub Actions PR gates running <code>evaluate.py</code> before any prompt semver bump is merged;
+    (2) <em>Monitoring &amp; drift detection:</em> dashboards tracking first-pass schema failure rates, P95 latency, and weekly distribution shifts in predicted SEV1–SEV4 / category mixes alongside nightly golden-set regression runs to catch silent model or telemetry drift;
+    (3) <em>Cost &amp; privacy controls:</em> monthly per-prompt token budgets, a secret/PII scrubber before any external API call (or self-hosted vLLM inside our Azure VNet for data residency), and a deterministic rule-based fallback if validation fails twice so SEV1 paging never drops silently.</li>
   <li><strong>One Thing I Would Do Differently:</strong> I would move deterministic security checks (<code>:latest</code> tags,
     <code>privileged: true</code>, <code>curl|sh</code>) into a fast Python/regex pre-check before calling <code>remediation_validator</code>,
     and use the LLM only for context-heavy risk judgement and writing the safe alternative. That would cut latency and remove any chance of
